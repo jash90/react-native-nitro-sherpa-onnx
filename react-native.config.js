@@ -2,7 +2,7 @@ module.exports = {
   dependency: {
     platforms: {
       ios: {
-        podspecPath: './ios/ReactNativeNitroSherpaOnnx.podspec',
+        podspecPath: './ReactNativeNitroSherpaOnnx.podspec',
       },
       android: {
         sourceDir: './android',

@@ -2,6 +2,48 @@ import { Platform } from 'react-native'
 import { NitroModules } from 'react-native-nitro-modules'
 import type { SherpaUtils } from '../specs/SherpaUtils.nitro'
 
+// Custom error types for granular error handling
+export class SherpaDownloadError extends Error {
+  readonly statusCode: number
+  readonly url: string
+
+  constructor(statusCode: number, url: string) {
+    super(`Download failed with status ${statusCode} from ${url}`)
+    this.name = 'SherpaDownloadError'
+    this.statusCode = statusCode
+    this.url = url
+  }
+}
+
+export class SherpaExtractionError extends Error {
+  readonly cause: unknown
+
+  constructor(message: string, cause?: unknown) {
+    super(`Model extraction failed: ${message}`)
+    this.name = 'SherpaExtractionError'
+    this.cause = cause
+  }
+}
+
+export class SherpaModelNotReadyError extends Error {
+  readonly foundFiles: string[]
+  readonly requiredFiles: string[]
+  readonly modelDir: string
+
+  constructor(modelDir: string, foundFiles: string[], requiredFiles: string[]) {
+    super(
+      `Model extraction completed but required files are missing.\n` +
+      `Directory: ${modelDir}\n` +
+      `Found: ${foundFiles.join(', ') || '(empty)'}\n` +
+      `Required: ${requiredFiles.join(', ')}`
+    )
+    this.name = 'SherpaModelNotReadyError'
+    this.modelDir = modelDir
+    this.foundFiles = foundFiles
+    this.requiredFiles = requiredFiles
+  }
+}
+
 export type ModelStatus =
   | 'idle'
   | 'downloading'
@@ -191,7 +233,7 @@ export const SherpaModelManager = {
       if (await fs.exists(archivePath)) {
         await fs.unlink(archivePath)
       }
-      throw new Error(`Download failed with status ${result.statusCode}`)
+      throw new SherpaDownloadError(result.statusCode, url)
     }
 
     // Extract archive using native libarchive
@@ -211,7 +253,7 @@ export const SherpaModelManager = {
         await fs.unlink(archivePath)
       }
       const msg = e instanceof Error ? e.message : 'Unknown extraction error'
-      throw new Error(`Model extraction failed: ${msg}`)
+      throw new SherpaExtractionError(msg, e)
     }
 
     // Cleanup archive after successful extraction
@@ -273,14 +315,9 @@ export const SherpaModelManager = {
       if (!found) {
         // List actual files for better error messages
         const allItems = await fs.readDir(actualModelDir)
-        const fileNames = allItems.map((f) => f.name).join(', ')
+        const fileNames = allItems.map((f) => f.name)
         const required = resolvedModelType === 'asr' ? REQUIRED_FILES_ASR : REQUIRED_FILES_TTS
-        throw new Error(
-          `Model extraction completed but required files are missing.\n` +
-          `Directory: ${actualModelDir}\n` +
-          `Found: ${fileNames || '(empty)'}\n` +
-          `Required: ${required.join(', ')}`
-        )
+        throw new SherpaModelNotReadyError(actualModelDir, fileNames, required)
       }
     } else {
       actualModelDir = isReady.resolvedDir
@@ -358,7 +395,9 @@ export const SherpaModelManager = {
     }
   },
 
-  async getModelSize(modelDir: string): Promise<number> {
+  async getModelSize(modelDir: string, _depth = 0): Promise<number> {
+    if (_depth > 10) return 0
+
     const fs = getRNFS()
     if (!(await fs.exists(modelDir))) return 0
 
@@ -368,7 +407,7 @@ export const SherpaModelManager = {
       if (item.isFile()) {
         total += item.size
       } else if (item.isDirectory()) {
-        total += await SherpaModelManager.getModelSize(item.path)
+        total += await SherpaModelManager.getModelSize(item.path, _depth + 1)
       }
     }
     return total

@@ -7,6 +7,9 @@ export type { SherpaUtils } from './specs/SherpaUtils.nitro'
 // Model management
 export {
   SherpaModelManager,
+  SherpaDownloadError,
+  SherpaExtractionError,
+  SherpaModelNotReadyError,
   type ModelStatus,
   type ModelDownloadProgress,
 } from './model/SherpaModelManager'

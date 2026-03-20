@@ -1924,7 +1924,7 @@ DEPENDENCIES:
   - ReactCodegen (from `build/generated/ios`)
   - "ReactCommon/turbomodule/core (from `../node_modules/.pnpm/react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0/node_modules/react-native/ReactCommon`)"
   - "ReactNativeDependencies (from `../node_modules/.pnpm/react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)"
-  - "ReactNativeNitroSherpaOnnx (from `/Users/bartlomiejzimny/Projects/react-native-nitro-sherpa-onnx/example/node_modules/.pnpm/react-native-nitro-sherpa-onnx@file+.._@expo+config-plugins@54.0.4_react-native-nitro-m_fcf843b0b9ecc06ae7bc8cbf67740019/node_modules/react-native-nitro-sherpa-onnx/ios`)"
+  - "ReactNativeNitroSherpaOnnx (from `../node_modules/.pnpm/react-native-nitro-sherpa-onnx@file+.._@expo+config-plugins@54.0.4_react-native-nitro-m_fcf843b0b9ecc06ae7bc8cbf67740019/node_modules/react-native-nitro-sherpa-onnx`)"
   - "RNFS (from `../node_modules/.pnpm/react-native-fs@2.20.0_react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0_/node_modules/react-native-fs`)"
   - "RNScreens (from `../node_modules/.pnpm/react-native-screens@4.16.0_react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/react-native-screens`)"
   - "Yoga (from `../node_modules/.pnpm/react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0/node_modules/react-native/ReactCommon/yoga`)"
@@ -2088,7 +2088,7 @@ EXTERNAL SOURCES:
   ReactNativeDependencies:
     :podspec: "../node_modules/.pnpm/react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
   ReactNativeNitroSherpaOnnx:
-    :path: "/Users/bartlomiejzimny/Projects/react-native-nitro-sherpa-onnx/example/node_modules/.pnpm/react-native-nitro-sherpa-onnx@file+.._@expo+config-plugins@54.0.4_react-native-nitro-m_fcf843b0b9ecc06ae7bc8cbf67740019/node_modules/react-native-nitro-sherpa-onnx/ios"
+    :path: "../node_modules/.pnpm/react-native-nitro-sherpa-onnx@file+.._@expo+config-plugins@54.0.4_react-native-nitro-m_fcf843b0b9ecc06ae7bc8cbf67740019/node_modules/react-native-nitro-sherpa-onnx"
   RNFS:
     :path: "../node_modules/.pnpm/react-native-fs@2.20.0_react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0_/node_modules/react-native-fs"
   RNScreens:
@@ -2175,11 +2175,11 @@ SPEC CHECKSUMS:
   ReactCodegen: c609f556c7c1e7084af3d520040e26f73fd456e9
   ReactCommon: 08810150b1206cc44aecf5f6ae19af32f29151a8
   ReactNativeDependencies: 71ce9c28beb282aa720ea7b46980fff9669f428a
-  ReactNativeNitroSherpaOnnx: 23a1fb65211559dcda8e01cec284437bbd566a50
+  ReactNativeNitroSherpaOnnx: 4b0e4bc380ccc8bfa1bf0e944977a201dab761af
   RNFS: 89de7d7f4c0f6bafa05343c578f61118c8282ed8
   RNScreens: d8d6f1792f6e7ac12b0190d33d8d390efc0c1845
   Yoga: 5934998fbeaef7845dbf698f698518695ab4cd1a
 
-PODFILE CHECKSUM: 26107f5fcb938f1e36b9fc4c1a67314c19a8c56a
+PODFILE CHECKSUM: 0689eb3a1046951d09b03ba6100fb7362d1ea586
 
 COCOAPODS: 1.16.2

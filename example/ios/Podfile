@@ -52,8 +52,7 @@ target 'SherpaOnnxExample' do
     :privacy_file_aggregation_enabled => podfile_properties['apple.privacyManifestAggregationEnabled'] != 'false',
   )
 
-  # sherpa-onnx native module
-  pod 'ReactNativeNitroSherpaOnnx', :path => File.join(File.dirname(`node --print "require.resolve('react-native-nitro-sherpa-onnx/package.json')"`), 'ios')
+  # sherpa-onnx native module — auto-linked via react-native.config.js
 
 
   post_install do |installer|
