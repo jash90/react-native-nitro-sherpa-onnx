@@ -98,8 +98,16 @@ static void writeWav(const std::string& path, const float* samples,
   file.write("data", 4);
   file.write(reinterpret_cast<const char*>(&dataSize), 4);
 
+  // Peak normalization: find max amplitude and scale to prevent clipping distortion
+  float maxAmp = 0.0f;
   for (int32_t i = 0; i < numSamples; i++) {
-    float s = samples[i];
+    float absVal = samples[i] < 0.0f ? -samples[i] : samples[i];
+    if (absVal > maxAmp) maxAmp = absVal;
+  }
+  float scale = (maxAmp > 1.0f) ? (1.0f / maxAmp) : 1.0f;
+
+  for (int32_t i = 0; i < numSamples; i++) {
+    float s = samples[i] * scale;
     if (s > 1.0f) s = 1.0f;
     if (s < -1.0f) s = -1.0f;
     int16_t pcm = static_cast<int16_t>(s * 32767.0f);

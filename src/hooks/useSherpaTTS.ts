@@ -36,6 +36,9 @@ export function useSherpaTTS(): UseSherpaTTSReturn {
       await ttsRef.current.initialize(config)
       setIsInitialized(true)
     } catch (e) {
+      // Clear stale reference on init failure to prevent crashes
+      ttsRef.current = null
+      setIsInitialized(false)
       const message = e instanceof Error ? e.message : 'TTS initialization failed'
       setError(message)
       throw e

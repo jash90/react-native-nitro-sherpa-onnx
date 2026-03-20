@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <archive.h>
 #include <archive_entry.h>
+#include <memory>
 
 namespace margelo::nitro::sherpaonnx {
 
@@ -18,43 +19,86 @@ static void mkdirRecursive(const std::string& path) {
   }
 }
 
+// Validate that an archive entry path is safe (no path traversal)
+static bool isSafeEntryPath(const std::string& entryPath) {
+  // Reject absolute paths
+  if (!entryPath.empty() && entryPath[0] == '/') {
+    return false;
+  }
+  // Reject paths containing ".." components
+  size_t len = entryPath.size();
+  for (size_t i = 0; i < len; ++i) {
+    if (entryPath[i] == '.') {
+      if (i + 1 < len && entryPath[i + 1] == '.') {
+        // Check if ".." is a full path component
+        bool atStart = (i == 0 || entryPath[i - 1] == '/');
+        bool atEnd = (i + 2 >= len || entryPath[i + 2] == '/');
+        if (atStart && atEnd) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+// RAII wrapper for libarchive reader
+struct ArchiveDeleter {
+  void operator()(struct archive* a) const {
+    if (a) {
+      archive_read_close(a);
+      archive_read_free(a);
+    }
+  }
+};
+using UniqueArchive = std::unique_ptr<struct archive, ArchiveDeleter>;
+
 std::shared_ptr<Promise<void>> HybridSherpaUtils::extractTarBz2(
     const std::string& archivePath, const std::string& destDir) {
   return Promise<void>::async([archivePath, destDir]() {
-    struct archive* a = archive_read_new();
-    if (!a) {
+    struct archive* rawA = archive_read_new();
+    if (!rawA) {
       throw std::runtime_error("Failed to create archive reader");
     }
+    // RAII ensures cleanup on any code path (normal or exception)
+    UniqueArchive a(rawA);
 
-    archive_read_support_filter_bzip2(a);
-    archive_read_support_filter_gzip(a);
-    archive_read_support_filter_xz(a);
-    archive_read_support_format_tar(a);
-    archive_read_support_format_zip(a);
+    archive_read_support_filter_bzip2(a.get());
+    archive_read_support_filter_gzip(a.get());
+    archive_read_support_filter_xz(a.get());
+    archive_read_support_format_tar(a.get());
+    archive_read_support_format_zip(a.get());
 
-    int r = archive_read_open_filename(a, archivePath.c_str(), 10240);
+    int r = archive_read_open_filename(a.get(), archivePath.c_str(), 10240);
     if (r != ARCHIVE_OK) {
       std::string err = "Failed to open archive: ";
-      err += archive_error_string(a);
-      archive_read_free(a);
+      err += archive_error_string(a.get());
       throw std::runtime_error(err);
     }
 
     struct archive_entry* entry;
-    while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
-      const char* entryPath = archive_entry_pathname(entry);
-      if (!entryPath) {
-        archive_read_data_skip(a);
+    while (archive_read_next_header(a.get(), &entry) == ARCHIVE_OK) {
+      const char* entryPathRaw = archive_entry_pathname(entry);
+      if (!entryPathRaw) {
+        archive_read_data_skip(a.get());
         continue;
       }
 
-      std::string fullPath = destDir + "/" + std::string(entryPath);
+      std::string entryPath(entryPathRaw);
+
+      // Path traversal protection: reject unsafe paths
+      if (!isSafeEntryPath(entryPath)) {
+        archive_read_data_skip(a.get());
+        continue;
+      }
+
+      std::string fullPath = destDir + "/" + entryPath;
 
       mode_t type = archive_entry_filetype(entry);
 
       if (type == AE_IFDIR) {
         mkdirRecursive(fullPath);
-        archive_read_data_skip(a);
+        archive_read_data_skip(a.get());
         continue;
       }
 
@@ -67,7 +111,7 @@ std::shared_ptr<Promise<void>> HybridSherpaUtils::extractTarBz2(
 
         FILE* f = fopen(fullPath.c_str(), "wb");
         if (!f) {
-          archive_read_data_skip(a);
+          archive_read_data_skip(a.get());
           continue;
         }
 
@@ -75,18 +119,22 @@ std::shared_ptr<Promise<void>> HybridSherpaUtils::extractTarBz2(
         size_t size;
         la_int64_t offset;
 
-        while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK) {
-          fwrite(buff, 1, size, f);
+        while (archive_read_data_block(a.get(), &buff, &size, &offset) == ARCHIVE_OK) {
+          size_t written = fwrite(buff, 1, size, f);
+          if (written != size) {
+            fclose(f);
+            archive_read_data_skip(a.get());
+            goto next_entry;
+          }
         }
 
         fclose(f);
       } else {
-        archive_read_data_skip(a);
+        archive_read_data_skip(a.get());
       }
+      next_entry:;
     }
-
-    archive_read_close(a);
-    archive_read_free(a);
+    // UniqueArchive RAII handles archive_read_close + archive_read_free
   });
 }
 

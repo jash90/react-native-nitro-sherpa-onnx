@@ -8,12 +8,16 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native'
+import RNFS from 'react-native-fs'
 import { useSherpaModel, useSherpaASR, useSherpaTTS, DecodingMethod } from 'react-native-nitro-sherpa-onnx'
 
 const ASR_MODEL_URL =
   'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2'
 const TTS_MODEL_URL =
   'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2'
+
+const ASR_MODEL_NAME = 'streaming-zipformer'
+const TTS_MODEL_NAME = 'vits-piper-amy'
 
 function getDownloadButtonLabel(status: string, readyLabel: string, defaultLabel: string): string {
   switch (status) {
@@ -35,7 +39,7 @@ export default function App() {
 
   const handleDownloadASRModel = async () => {
     try {
-      const dir = await asrModel.download(ASR_MODEL_URL, 'streaming-zipformer')
+      const dir = await asrModel.download(ASR_MODEL_URL, ASR_MODEL_NAME, 'asr')
       setAsrModelDir(dir)
     } catch (e) {
       Alert.alert('Error', `ASR model download failed: ${e}`)
@@ -44,12 +48,15 @@ export default function App() {
 
   const handleDownloadTTSModel = async () => {
     try {
-      const dir = await ttsModel.download(TTS_MODEL_URL, 'vits-piper-amy')
+      const dir = await ttsModel.download(TTS_MODEL_URL, TTS_MODEL_NAME, 'tts')
       setTtsModelDir(dir)
     } catch (e) {
       Alert.alert('Error', `TTS model download failed: ${e}`)
     }
   }
+
+  const handleCancelASR = () => asrModel.cancelDownload(ASR_MODEL_NAME)
+  const handleCancelTTS = () => ttsModel.cancelDownload(TTS_MODEL_NAME)
 
   const handleInitASR = async () => {
     if (!asrModelDir) return
@@ -83,7 +90,7 @@ export default function App() {
   const handleSynthesize = async () => {
     if (!tts.isInitialized) return
     try {
-      const outputPath = `${ttsModelDir}/output.wav`
+      const outputPath = `${RNFS.CachesDirectoryPath}/tts_output.wav`
       await tts.synthesize('Hello, this is a test of sherpa onnx text to speech.', outputPath)
       setTtsOutputPath(outputPath)
       Alert.alert('Done', `Audio saved to: ${outputPath}`)
@@ -117,8 +124,8 @@ export default function App() {
 
         <TouchableOpacity
           style={[styles.button, asrModel.status === 'ready' && styles.ready]}
-          onPress={handleDownloadASRModel}
-          disabled={isAsrBusy}
+          onPress={isAsrBusy ? handleCancelASR : handleDownloadASRModel}
+          disabled={asrModel.status === 'extracting'}
         >
           {isAsrBusy ? (
             <View style={styles.row}>
@@ -126,7 +133,7 @@ export default function App() {
               <Text style={styles.buttonText}>
                 {asrModel.status === 'extracting'
                   ? 'Extracting...'
-                  : `${Math.round(asrModel.progress * 100)}%`}
+                  : `${Math.round(asrModel.progress * 100)}% — Tap to Cancel`}
               </Text>
             </View>
           ) : (
@@ -180,8 +187,8 @@ export default function App() {
 
         <TouchableOpacity
           style={[styles.button, ttsModel.status === 'ready' && styles.ready]}
-          onPress={handleDownloadTTSModel}
-          disabled={isTtsBusy}
+          onPress={isTtsBusy ? handleCancelTTS : handleDownloadTTSModel}
+          disabled={ttsModel.status === 'extracting'}
         >
           {isTtsBusy ? (
             <View style={styles.row}>
@@ -189,7 +196,7 @@ export default function App() {
               <Text style={styles.buttonText}>
                 {ttsModel.status === 'extracting'
                   ? 'Extracting...'
-                  : `${Math.round(ttsModel.progress * 100)}%`}
+                  : `${Math.round(ttsModel.progress * 100)}% — Tap to Cancel`}
               </Text>
             </View>
           ) : (

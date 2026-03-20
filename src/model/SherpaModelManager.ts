@@ -26,6 +26,9 @@ const ASR_RENAME_PATTERNS: Array<{ pattern: RegExp; target: string }> = [
   { pattern: /joiner[^/]*\.onnx$/i, target: 'joiner.onnx' },
 ]
 
+// Active download jobs — maps modelName to jobId for cancellation
+const activeDownloads = new Map<string, number>()
+
 // Lazy-loaded dependencies — user must have these installed
 let RNFS: typeof import('react-native-fs')
 
@@ -112,25 +115,26 @@ export const SherpaModelManager = {
   async downloadAndExtractModel(
     url: string,
     modelName: string,
-    onProgress?: (progress: ModelDownloadProgress) => void
+    onProgress?: (progress: ModelDownloadProgress) => void,
+    modelType?: 'asr' | 'tts'
   ): Promise<string> {
     const fs = getRNFS()
     const baseModelsDir = `${getBaseDir()}/sherpa-models`
     const modelDir = `${baseModelsDir}/${modelName}`
 
-    const modelType = inferModelType(url)
+    const resolvedModelType = modelType ?? inferModelType(url)
 
     // Check cache — if model is already downloaded and valid, return immediately
     if (await fs.exists(modelDir)) {
-      const ready = await SherpaModelManager.isModelReady(modelDir, modelType)
-      if (ready) {
+      const result = await SherpaModelManager.isModelReady(modelDir, resolvedModelType)
+      if (result.ready) {
         onProgress?.({
           status: 'ready',
           bytesDownloaded: 0,
           bytesTotal: 0,
           progress: 1,
         })
-        return modelDir
+        return result.resolvedDir
       }
     }
 
@@ -154,7 +158,7 @@ export const SherpaModelManager = {
     // Download archive — use `begin` callback to capture real contentLength
     // (GitHub releases return contentLength=0 in progress callbacks due to 302 redirect)
     let totalBytes = 0
-    const { promise } = fs.downloadFile({
+    const { jobId, promise } = fs.downloadFile({
       fromUrl: url,
       toFile: archivePath,
       progressInterval: 500,
@@ -172,7 +176,16 @@ export const SherpaModelManager = {
       },
     })
 
-    const result = await promise
+    // Store jobId for cancellation
+    activeDownloads.set(modelName, jobId)
+
+    let result: Awaited<typeof promise>
+    try {
+      result = await promise
+    } finally {
+      activeDownloads.delete(modelName)
+    }
+
     if (result.statusCode !== 200) {
       // Cleanup failed download
       if (await fs.exists(archivePath)) {
@@ -238,19 +251,19 @@ export const SherpaModelManager = {
     }
 
     // Normalize model files (rename versioned names → canonical names)
-    await normalizeModelFiles(actualModelDir, modelType)
+    await normalizeModelFiles(actualModelDir, resolvedModelType)
 
-    const isReady = await SherpaModelManager.isModelReady(actualModelDir, modelType)
-    if (!isReady) {
+    const isReady = await SherpaModelManager.isModelReady(actualModelDir, resolvedModelType)
+    if (!isReady.ready) {
       // Check subdirectories — some archives have nested structure
       const items = await fs.readDir(actualModelDir)
       let found = false
       for (const item of items) {
         if (item.isDirectory()) {
-          await normalizeModelFiles(item.path, modelType)
-          const subReady = await SherpaModelManager.isModelReady(item.path, modelType)
-          if (subReady) {
-            actualModelDir = item.path
+          await normalizeModelFiles(item.path, resolvedModelType)
+          const subReady = await SherpaModelManager.isModelReady(item.path, resolvedModelType)
+          if (subReady.ready) {
+            actualModelDir = subReady.resolvedDir
             found = true
             break
           }
@@ -261,7 +274,7 @@ export const SherpaModelManager = {
         // List actual files for better error messages
         const allItems = await fs.readDir(actualModelDir)
         const fileNames = allItems.map((f) => f.name).join(', ')
-        const required = modelType === 'asr' ? REQUIRED_FILES_ASR : REQUIRED_FILES_TTS
+        const required = resolvedModelType === 'asr' ? REQUIRED_FILES_ASR : REQUIRED_FILES_TTS
         throw new Error(
           `Model extraction completed but required files are missing.\n` +
           `Directory: ${actualModelDir}\n` +
@@ -269,6 +282,8 @@ export const SherpaModelManager = {
           `Required: ${required.join(', ')}`
         )
       }
+    } else {
+      actualModelDir = isReady.resolvedDir
     }
 
     onProgress?.({
@@ -281,19 +296,59 @@ export const SherpaModelManager = {
     return actualModelDir
   },
 
+  /**
+   * Check if a model directory has all required files with non-zero size.
+   * Scans one level of subdirectories if files not found directly.
+   */
   async isModelReady(
     modelDir: string,
     type: 'asr' | 'tts' = 'asr'
-  ): Promise<boolean> {
+  ): Promise<{ ready: boolean; resolvedDir: string }> {
     const fs = getRNFS()
     const requiredFiles =
       type === 'asr' ? REQUIRED_FILES_ASR : REQUIRED_FILES_TTS
 
-    for (const file of requiredFiles) {
-      const exists = await fs.exists(`${modelDir}/${file}`)
-      if (!exists) return false
+    // Check files directly in modelDir (using stat for size validation)
+    const directCheck = await checkFilesInDir(fs, modelDir, requiredFiles)
+    if (directCheck) {
+      return { ready: true, resolvedDir: modelDir }
     }
-    return true
+
+    // Scan one level of subdirectories
+    try {
+      const items = await fs.readDir(modelDir)
+      const subdirs = items.filter((item) => item.isDirectory())
+
+      const results = await Promise.all(
+        subdirs.map(async (subdir) => {
+          const ok = await checkFilesInDir(fs, subdir.path, requiredFiles)
+          return ok ? subdir.path : null
+        })
+      )
+
+      const found = results.find((r) => r !== null)
+      if (found) {
+        return { ready: true, resolvedDir: found }
+      }
+    } catch {
+      // readDir may fail if modelDir doesn't exist
+    }
+
+    return { ready: false, resolvedDir: modelDir }
+  },
+
+  /**
+   * Cancel an in-progress download.
+   */
+  cancelDownload(modelName: string): boolean {
+    const fs = getRNFS()
+    const jobId = activeDownloads.get(modelName)
+    if (jobId != null) {
+      fs.stopDownload(jobId)
+      activeDownloads.delete(modelName)
+      return true
+    }
+    return false
   },
 
   async deleteModel(modelDir: string): Promise<void> {
@@ -322,4 +377,30 @@ export const SherpaModelManager = {
   getModelPath(modelName: string): string {
     return `${getBaseDir()}/sherpa-models/${modelName}`
   },
+}
+
+/**
+ * Check that all required files exist in a directory with non-zero size.
+ */
+async function checkFilesInDir(
+  fs: typeof import('react-native-fs'),
+  dir: string,
+  requiredFiles: string[]
+): Promise<boolean> {
+  try {
+    const results = await Promise.all(
+      requiredFiles.map(async (file) => {
+        const filePath = `${dir}/${file}`
+        try {
+          const info = await fs.stat(filePath)
+          return info.size > 0
+        } catch {
+          return false
+        }
+      })
+    )
+    return results.every(Boolean)
+  } catch {
+    return false
+  }
 }

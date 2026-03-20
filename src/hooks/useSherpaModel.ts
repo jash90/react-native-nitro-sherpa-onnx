@@ -9,8 +9,9 @@ interface UseSherpaModelReturn {
   status: ModelStatus
   progress: number
   error: string | null
-  download: (url: string, modelName: string) => Promise<string>
-  checkReady: (modelDir: string, type?: 'asr' | 'tts') => Promise<boolean>
+  download: (url: string, modelName: string, modelType?: 'asr' | 'tts') => Promise<string>
+  cancelDownload: (modelName: string) => void
+  checkReady: (modelDir: string, type?: 'asr' | 'tts') => Promise<{ ready: boolean; resolvedDir: string }>
   deleteModel: (modelDir: string) => Promise<void>
   modelSize: number | null
 }
@@ -22,7 +23,7 @@ export function useSherpaModel(): UseSherpaModelReturn {
   const [modelSize, setModelSize] = useState<number | null>(null)
 
   const download = useCallback(
-    async (url: string, modelName: string): Promise<string> => {
+    async (url: string, modelName: string, modelType?: 'asr' | 'tts'): Promise<string> => {
       setError(null)
       setProgress(0)
       setStatus('downloading')
@@ -34,7 +35,8 @@ export function useSherpaModel(): UseSherpaModelReturn {
           (p: ModelDownloadProgress) => {
             setStatus(p.status)
             setProgress(p.progress)
-          }
+          },
+          modelType
         )
 
         const size = await SherpaModelManager.getModelSize(modelDir)
@@ -45,21 +47,29 @@ export function useSherpaModel(): UseSherpaModelReturn {
         const message = e instanceof Error ? e.message : 'Unknown error'
         setError(message)
         setStatus('error')
+        setProgress(0)
         throw e
       }
     },
     []
   )
 
+  const cancelDownload = useCallback((modelName: string) => {
+    SherpaModelManager.cancelDownload(modelName)
+    setStatus('idle')
+    setProgress(0)
+    setError(null)
+  }, [])
+
   const checkReady = useCallback(
-    async (modelDir: string, type: 'asr' | 'tts' = 'asr'): Promise<boolean> => {
-      const ready = await SherpaModelManager.isModelReady(modelDir, type)
-      if (ready) {
+    async (modelDir: string, type: 'asr' | 'tts' = 'asr') => {
+      const result = await SherpaModelManager.isModelReady(modelDir, type)
+      if (result.ready) {
         setStatus('ready')
-        const size = await SherpaModelManager.getModelSize(modelDir)
+        const size = await SherpaModelManager.getModelSize(result.resolvedDir)
         setModelSize(size)
       }
-      return ready
+      return result
     },
     []
   )
@@ -75,6 +85,7 @@ export function useSherpaModel(): UseSherpaModelReturn {
     progress,
     error,
     download,
+    cancelDownload,
     checkReady,
     deleteModel: deleteModelFn,
     modelSize,
