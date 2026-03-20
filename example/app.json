@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "SherpaOnnxExample",
+    "slug": "sherpa-onnx-example",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sherpaonnxexample",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sherpaonnx.example"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0f0f0f"
+      },
+      "package": "com.sherpaonnx.example"
+    },
+    "plugins": [
+      "expo-router",
+      "react-native-nitro-sherpa-onnx"
+    ]
+  }
+}

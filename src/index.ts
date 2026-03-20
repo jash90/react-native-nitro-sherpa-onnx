@@ -1,0 +1,17 @@
+// Specs / Types
+export { DecodingMethod } from './specs/SherpaASR.nitro'
+export type { SherpaASR, ASRConfig } from './specs/SherpaASR.nitro'
+export type { SherpaTTS, TTSConfig } from './specs/SherpaTTS.nitro'
+export type { SherpaUtils } from './specs/SherpaUtils.nitro'
+
+// Model management
+export {
+  SherpaModelManager,
+  type ModelStatus,
+  type ModelDownloadProgress,
+} from './model/SherpaModelManager'
+
+// Hooks
+export { useSherpaModel } from './hooks/useSherpaModel'
+export { useSherpaASR } from './hooks/useSherpaASR'
+export { useSherpaTTS } from './hooks/useSherpaTTS'

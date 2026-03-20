@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2022"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "outDir": "lib/typescript",
+    "rootDir": "src",
+    "jsx": "react-jsx",
+    "paths": {
+      "react-native-nitro-sherpa-onnx": ["./src/index.ts"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["lib", "node_modules", "example", "nitrogen"]
+}

@@ -1,0 +1,21 @@
+{
+  "cxxNamespace": ["sherpaonnx"],
+  "ios": {
+    "iosModuleName": "ReactNativeNitroSherpaOnnx"
+  },
+  "android": {
+    "androidNamespace": ["sherpaonnx"],
+    "androidCxxLibName": "ReactNativeNitroSherpaOnnx"
+  },
+  "autolinking": {
+    "SherpaASR": {
+      "cpp": "HybridSherpaASR"
+    },
+    "SherpaTTS": {
+      "cpp": "HybridSherpaTTS"
+    },
+    "SherpaUtils": {
+      "cpp": "HybridSherpaUtils"
+    }
+  }
+}

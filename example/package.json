@@ -1,0 +1,29 @@
+{
+  "name": "sherpa-onnx-example",
+  "version": "0.0.1",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "prebuild": "expo prebuild"
+  },
+  "dependencies": {
+    "@types/react": "~19.1.10",
+    "expo": "~54.0.0",
+    "expo-av": "~16.0.8",
+    "expo-router": "~6.0.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-fs": "^2.20.0",
+    "react-native-nitro-modules": "^0.22.0",
+    "react-native-nitro-sherpa-onnx": "file:..",
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-screens": "~4.16.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "typescript": "^5.7.0"
+  }
+}

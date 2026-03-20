@@ -1,0 +1,63 @@
+buildscript {
+  ext.safeExtGet = {prop, fallback ->
+    rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+  }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+
+android {
+  namespace "com.sherpaonnx"
+  compileSdk safeExtGet('compileSdkVersion', 35)
+
+  defaultConfig {
+    minSdk safeExtGet('minSdkVersion', 24)
+    targetSdk safeExtGet('targetSdkVersion', 35)
+
+    externalNativeBuild {
+      cmake {
+        cppFlags "-O2 -frtti -fexceptions"
+        abiFilters "arm64-v8a", "armeabi-v7a", "x86_64"
+      }
+    }
+  }
+
+  externalNativeBuild {
+    cmake {
+      path "CMakeLists.txt"
+      version "3.22.1"
+    }
+  }
+
+  buildFeatures {
+    prefab true
+    prefabPublishing true
+  }
+
+  prefab {
+    ReactNativeNitroSherpaOnnx {
+      headers "src/main/cpp/include"
+    }
+  }
+
+  sourceSets {
+    main {
+      java.srcDirs += ['src/main/java']
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+
+  kotlinOptions {
+    jvmTarget = '17'
+  }
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android"
+  implementation "com.margelo.nitro:react-native-nitro-modules"
+}
