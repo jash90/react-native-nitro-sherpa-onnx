@@ -9,7 +9,7 @@ import {
   Alert,
 } from 'react-native'
 import RNFS from 'react-native-fs'
-import { useSherpaModel, useSherpaASR, useSherpaTTS, DecodingMethod } from 'react-native-nitro-sherpa-onnx'
+import { useSherpaASREngine, useSherpaTTSEngine, DecodingMethod } from 'react-native-nitro-sherpa-onnx'
 
 const ASR_MODEL_URL =
   'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2'
@@ -28,19 +28,14 @@ function getDownloadButtonLabel(status: string, readyLabel: string, defaultLabel
 }
 
 export default function App() {
-  const asrModel = useSherpaModel()
-  const ttsModel = useSherpaModel()
-  const asr = useSherpaASR()
-  const tts = useSherpaTTS()
-  const [asrModelDir, setAsrModelDir] = useState<string | null>(null)
-  const [ttsModelDir, setTtsModelDir] = useState<string | null>(null)
+  const asr = useSherpaASREngine()
+  const tts = useSherpaTTSEngine()
   const [ttsOutputPath, setTtsOutputPath] = useState<string | null>(null)
   const [isTranscribing, setIsTranscribing] = useState(false)
 
   const handleDownloadASRModel = async () => {
     try {
-      const dir = await asrModel.download(ASR_MODEL_URL, ASR_MODEL_NAME, 'asr')
-      setAsrModelDir(dir)
+      await asr.downloadModel(ASR_MODEL_URL, ASR_MODEL_NAME)
     } catch (e) {
       Alert.alert('Error', `ASR model download failed: ${e}`)
     }
@@ -48,21 +43,18 @@ export default function App() {
 
   const handleDownloadTTSModel = async () => {
     try {
-      const dir = await ttsModel.download(TTS_MODEL_URL, TTS_MODEL_NAME, 'tts')
-      setTtsModelDir(dir)
+      await tts.downloadModel(TTS_MODEL_URL, TTS_MODEL_NAME)
     } catch (e) {
       Alert.alert('Error', `TTS model download failed: ${e}`)
     }
   }
 
-  const handleCancelASR = () => asrModel.cancelDownload(ASR_MODEL_NAME)
-  const handleCancelTTS = () => ttsModel.cancelDownload(TTS_MODEL_NAME)
+  const handleCancelASR = () => asr.cancelDownload(ASR_MODEL_NAME)
+  const handleCancelTTS = () => tts.cancelDownload(TTS_MODEL_NAME)
 
   const handleInitASR = async () => {
-    if (!asrModelDir) return
     try {
       await asr.initialize({
-        modelDir: asrModelDir,
         numThreads: 2,
         decodingMethod: DecodingMethod.GREEDY_SEARCH,
       })
@@ -73,10 +65,8 @@ export default function App() {
   }
 
   const handleInitTTS = async () => {
-    if (!ttsModelDir) return
     try {
       await tts.initialize({
-        modelDir: ttsModelDir,
         numThreads: 2,
         noiseScale: 0.667,
         speedScale: 1.0,
@@ -111,8 +101,8 @@ export default function App() {
     }
   }
 
-  const isAsrBusy = asrModel.status === 'downloading' || asrModel.status === 'extracting'
-  const isTtsBusy = ttsModel.status === 'downloading' || ttsModel.status === 'extracting'
+  const isAsrBusy = asr.model.status === 'downloading' || asr.model.status === 'extracting'
+  const isTtsBusy = tts.model.status === 'downloading' || tts.model.status === 'extracting'
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -123,30 +113,30 @@ export default function App() {
         <Text style={styles.sectionTitle}>ASR (Speech Recognition)</Text>
 
         <TouchableOpacity
-          style={[styles.button, asrModel.status === 'ready' && styles.ready]}
+          style={[styles.button, asr.model.status === 'ready' && styles.ready]}
           onPress={isAsrBusy ? handleCancelASR : handleDownloadASRModel}
-          disabled={asrModel.status === 'extracting'}
+          disabled={asr.model.status === 'extracting'}
         >
           {isAsrBusy ? (
             <View style={styles.row}>
               <ActivityIndicator color="#fff" size="small" />
               <Text style={styles.buttonText}>
-                {asrModel.status === 'extracting'
+                {asr.model.status === 'extracting'
                   ? 'Extracting...'
-                  : `${Math.round(asrModel.progress * 100)}% — Tap to Cancel`}
+                  : `${Math.round(asr.model.progress * 100)}% — Tap to Cancel`}
               </Text>
             </View>
           ) : (
             <Text style={styles.buttonText}>
-              {getDownloadButtonLabel(asrModel.status, 'ASR Model Ready ✓', 'Download ASR Model')}
+              {getDownloadButtonLabel(asr.model.status, 'ASR Model Ready ✓', 'Download ASR Model')}
             </Text>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.button, !asrModelDir && styles.disabled]}
+          style={[styles.button, asr.model.status !== 'ready' && styles.disabled]}
           onPress={handleInitASR}
-          disabled={!asrModelDir || asr.isInitialized}
+          disabled={asr.model.status !== 'ready' || asr.isInitialized}
         >
           <Text style={styles.buttonText}>
             {asr.isInitialized ? 'ASR Initialized ✓' : 'Initialize ASR'}
@@ -186,30 +176,30 @@ export default function App() {
         <Text style={styles.sectionTitle}>TTS (Text-to-Speech)</Text>
 
         <TouchableOpacity
-          style={[styles.button, ttsModel.status === 'ready' && styles.ready]}
+          style={[styles.button, tts.model.status === 'ready' && styles.ready]}
           onPress={isTtsBusy ? handleCancelTTS : handleDownloadTTSModel}
-          disabled={ttsModel.status === 'extracting'}
+          disabled={tts.model.status === 'extracting'}
         >
           {isTtsBusy ? (
             <View style={styles.row}>
               <ActivityIndicator color="#fff" size="small" />
               <Text style={styles.buttonText}>
-                {ttsModel.status === 'extracting'
+                {tts.model.status === 'extracting'
                   ? 'Extracting...'
-                  : `${Math.round(ttsModel.progress * 100)}% — Tap to Cancel`}
+                  : `${Math.round(tts.model.progress * 100)}% — Tap to Cancel`}
               </Text>
             </View>
           ) : (
             <Text style={styles.buttonText}>
-              {getDownloadButtonLabel(ttsModel.status, 'TTS Model Ready ✓', 'Download TTS Model')}
+              {getDownloadButtonLabel(tts.model.status, 'TTS Model Ready ✓', 'Download TTS Model')}
             </Text>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.button, !ttsModelDir && styles.disabled]}
+          style={[styles.button, tts.model.status !== 'ready' && styles.disabled]}
           onPress={handleInitTTS}
-          disabled={!ttsModelDir || tts.isInitialized}
+          disabled={tts.model.status !== 'ready' || tts.isInitialized}
         >
           <Text style={styles.buttonText}>
             {tts.isInitialized ? 'TTS Initialized ✓' : 'Initialize TTS'}
@@ -237,10 +227,10 @@ export default function App() {
       </View>
 
       {/* Errors */}
-      {(asrModel.error || ttsModel.error || asr.error || tts.error) ? (
+      {(asr.model.error || tts.model.error || asr.error || tts.error) ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>
-            {asrModel.error || ttsModel.error || asr.error || tts.error}
+            {asr.model.error || tts.model.error || asr.error || tts.error}
           </Text>
         </View>
       ) : null}

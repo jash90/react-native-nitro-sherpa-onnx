@@ -52,9 +52,6 @@ target 'SherpaOnnxExample' do
     :privacy_file_aggregation_enabled => podfile_properties['apple.privacyManifestAggregationEnabled'] != 'false',
   )
 
-  # sherpa-onnx native module — auto-linked via react-native.config.js
-
-
   post_install do |installer|
     react_native_post_install(
       installer,
