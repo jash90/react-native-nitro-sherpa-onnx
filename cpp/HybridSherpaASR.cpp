@@ -150,11 +150,9 @@ std::shared_ptr<Promise<std::string>> HybridSherpaASR::transcribeFile(const std:
     size_t dataOffset = 0;
     size_t dataSize = 0;
     if (!findWavDataChunk(file, dataOffset, dataSize)) {
-      // Fallback to standard 44-byte header
-      dataOffset = 44;
-      file.seekg(0, std::ios::end);
-      size_t fileSize = static_cast<size_t>(file.tellg());
-      dataSize = fileSize > 44 ? fileSize - 44 : 0;
+      throw std::runtime_error(
+          "Invalid WAV file: could not find 'data' chunk in " + audioPath +
+          ". Expected a 16-bit PCM mono WAV file at 16 kHz.");
     }
 
     file.seekg(dataOffset);
@@ -216,6 +214,13 @@ void HybridSherpaASR::feedAudioChunk(const std::shared_ptr<ArrayBuffer>& samples
 
   if (!samples || !samples->data()) {
     throw std::runtime_error("Invalid audio data: null buffer.");
+  }
+
+  // Validate buffer size is aligned to float32 (4 bytes) — caller must provide float32 PCM @ 16kHz
+  if (samples->size() % sizeof(float) != 0) {
+    throw std::runtime_error(
+        "Invalid audio data: buffer size (" + std::to_string(samples->size()) +
+        " bytes) is not a multiple of sizeof(float). Expected float32 PCM audio at 16kHz.");
   }
 
   const float* data = reinterpret_cast<const float*>(samples->data());

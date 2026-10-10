@@ -6,7 +6,6 @@ interface UseSherpaASRReturn {
   isInitialized: boolean
   isStreaming: boolean
   transcript: string
-  partialTranscript: string
   error: string | null
   initialize: (config: ASRConfig) => Promise<void>
   transcribeFile: (audioPath: string) => Promise<string>
@@ -21,7 +20,6 @@ export function useSherpaASR(): UseSherpaASRReturn {
   const [isInitialized, setIsInitialized] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
   const [transcript, setTranscript] = useState('')
-  const [partialTranscript, setPartialTranscript] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   // Cleanup on unmount
@@ -41,6 +39,9 @@ export function useSherpaASR(): UseSherpaASRReturn {
       await asrRef.current.initialize(config)
       setIsInitialized(true)
     } catch (e) {
+      // Clear stale reference on init failure to prevent crashes
+      asrRef.current = null
+      setIsInitialized(false)
       const message = e instanceof Error ? e.message : 'ASR initialization failed'
       setError(message)
       throw e
@@ -65,7 +66,6 @@ export function useSherpaASR(): UseSherpaASRReturn {
     if (!asrRef.current) throw new Error('ASR not initialized')
     asrRef.current.startStreaming()
     setIsStreaming(true)
-    setPartialTranscript('')
   }, [])
 
   const feedAudioChunk = useCallback((samples: ArrayBuffer) => {
@@ -79,7 +79,6 @@ export function useSherpaASR(): UseSherpaASRReturn {
       const text = await asrRef.current.stopStreaming()
       setIsStreaming(false)
       setTranscript(text)
-      setPartialTranscript('')
       return text
     } catch (e) {
       setIsStreaming(false)
@@ -95,14 +94,12 @@ export function useSherpaASR(): UseSherpaASRReturn {
     setIsInitialized(false)
     setIsStreaming(false)
     setTranscript('')
-    setPartialTranscript('')
   }, [])
 
   return {
     isInitialized,
     isStreaming,
     transcript,
-    partialTranscript,
     error,
     initialize,
     transcribeFile,
