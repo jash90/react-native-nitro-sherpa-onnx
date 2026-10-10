@@ -9,7 +9,12 @@ import {
   Alert,
 } from 'react-native'
 import RNFS from 'react-native-fs'
-import { useSherpaASREngine, useSherpaTTSEngine, DecodingMethod } from 'react-native-nitro-sherpa-onnx'
+import {
+  useSherpaASREngine,
+  useSherpaTTSEngine,
+  DecodingMethod,
+  SherpaDownloadCancelledError,
+} from 'react-native-nitro-sherpa-onnx'
 
 const ASR_MODEL_URL =
   'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2'
@@ -37,6 +42,7 @@ export default function App() {
     try {
       await asr.downloadModel(ASR_MODEL_URL, ASR_MODEL_NAME)
     } catch (e) {
+      if (e instanceof SherpaDownloadCancelledError) return
       Alert.alert('Error', `ASR model download failed: ${e}`)
     }
   }
@@ -45,6 +51,7 @@ export default function App() {
     try {
       await tts.downloadModel(TTS_MODEL_URL, TTS_MODEL_NAME)
     } catch (e) {
+      if (e instanceof SherpaDownloadCancelledError) return
       Alert.alert('Error', `TTS model download failed: ${e}`)
     }
   }

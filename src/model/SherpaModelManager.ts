@@ -78,10 +78,10 @@ const ASR_RENAME_PATTERNS: Array<{ pattern: RegExp; target: string }> = [
   { pattern: /joiner[^/]*\.onnx$/i, target: 'joiner.onnx' },
 ]
 
-// Active download jobs — maps modelName to jobId for cancellation
-const activeDownloads = new Map<string, number>()
-// Jobs stopped via cancelDownload(), so their rejection is reported as a cancellation
-const cancelledJobs = new Set<number>()
+// Active download jobs — maps modelName to the RNFS job and a JS-side cancel signal.
+// The signal is needed because on iOS RNFS's stopDownload() can leave the download
+// promise unsettled (cancelByProducingResumeData without a resumable callback).
+const activeDownloads = new Map<string, { jobId: number; cancel: () => void }>()
 
 // Lazy-loaded dependencies — user must have these installed
 let RNFS: typeof import('react-native-fs')
@@ -230,21 +230,22 @@ export const SherpaModelManager = {
       },
     })
 
-    // Store jobId for cancellation
-    activeDownloads.set(modelName, jobId)
+    let cancel!: () => void
+    const cancelled = new Promise<never>((_, reject) => {
+      cancel = () => reject(new SherpaDownloadCancelledError(modelName))
+    })
+    activeDownloads.set(modelName, { jobId, cancel })
 
     let result: Awaited<typeof promise>
     try {
-      result = await promise
+      result = await Promise.race([promise, cancelled])
     } catch (e) {
-      if (cancelledJobs.has(jobId)) {
+      if (e instanceof SherpaDownloadCancelledError) {
         await removeIfExists(archivePath)
-        throw new SherpaDownloadCancelledError(modelName)
       }
       throw e
     } finally {
-      cancelledJobs.delete(jobId)
-      if (activeDownloads.get(modelName) === jobId) {
+      if (activeDownloads.get(modelName)?.jobId === jobId) {
         activeDownloads.delete(modelName)
       }
     }
@@ -400,11 +401,11 @@ export const SherpaModelManager = {
    */
   cancelDownload(modelName: string): boolean {
     const fs = getRNFS()
-    const jobId = activeDownloads.get(modelName)
-    if (jobId != null) {
-      cancelledJobs.add(jobId)
+    const job = activeDownloads.get(modelName)
+    if (job) {
       activeDownloads.delete(modelName)
-      fs.stopDownload(jobId)
+      job.cancel()
+      fs.stopDownload(job.jobId)
       return true
     }
     return false

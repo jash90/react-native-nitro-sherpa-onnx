@@ -13,7 +13,7 @@ config.resolver.nodeModulesPaths = [
   path.resolve(monorepoRoot, 'node_modules'),
 ]
 
-// Force single React instance — prevent pnpm/monorepo duplicates.
+// Force single instances of React / RN / Nitro — prevent pnpm/monorepo duplicates.
 // Package dirs come from real resolution (works with hoisted installs too).
 const resolvePackageDir = (name) =>
   path.dirname(
@@ -23,6 +23,8 @@ const resolvePackageDir = (name) =>
 const singletonPackages = {
   react: resolvePackageDir('react'),
   'react-native': resolvePackageDir('react-native'),
+  // JS side must match the natively autolinked copy from the app's node_modules
+  'react-native-nitro-modules': resolvePackageDir('react-native-nitro-modules'),
 }
 
 config.resolver.extraNodeModules = singletonPackages
