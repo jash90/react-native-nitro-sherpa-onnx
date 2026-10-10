@@ -31,8 +31,8 @@ declare module 'react-native-fs' {
     path: string
     size: number
     mode: number
-    ctime: number
-    mtime: number
+    ctime: Date
+    mtime: Date
     isFile: () => boolean
     isDirectory: () => boolean
   }

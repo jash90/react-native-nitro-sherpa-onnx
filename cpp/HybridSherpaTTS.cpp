@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <fstream>
 #include <cstring>
+#include <cmath>
 
 namespace margelo::nitro::sherpaonnx {
 
@@ -100,14 +101,16 @@ static void writeWav(const std::string& path, const float* samples,
 
   // Peak normalization: find max amplitude and scale to prevent clipping distortion
   float maxAmp = 0.0f;
+  // Non-finite samples (NaN/Inf) are ignored here and written as silence below:
+  // casting NaN to int16_t is undefined behavior and NaN slips past the clamp.
   for (int32_t i = 0; i < numSamples; i++) {
-    float absVal = samples[i] < 0.0f ? -samples[i] : samples[i];
-    if (absVal > maxAmp) maxAmp = absVal;
+    float absVal = std::fabs(samples[i]);
+    if (std::isfinite(absVal) && absVal > maxAmp) maxAmp = absVal;
   }
   float scale = (maxAmp > 1.0f) ? (1.0f / maxAmp) : 1.0f;
 
   for (int32_t i = 0; i < numSamples; i++) {
-    float s = samples[i] * scale;
+    float s = std::isfinite(samples[i]) ? samples[i] * scale : 0.0f;
     if (s > 1.0f) s = 1.0f;
     if (s < -1.0f) s = -1.0f;
     int16_t pcm = static_cast<int16_t>(s * 32767.0f);

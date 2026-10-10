@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react'
 import {
   SherpaModelManager,
+  SherpaDownloadCancelledError,
   type ModelStatus,
   type ModelDownloadProgress,
 } from '../model/SherpaModelManager'
@@ -44,10 +45,14 @@ export function useSherpaModel(): UseSherpaModelReturn {
         setStatus('ready')
         return modelDir
       } catch (e) {
-        const message = e instanceof Error ? e.message : 'Unknown error'
-        setError(message)
-        setStatus('error')
         setProgress(0)
+        if (e instanceof SherpaDownloadCancelledError) {
+          setError(null)
+          setStatus('idle')
+        } else {
+          setError(e instanceof Error ? e.message : 'Unknown error')
+          setStatus('error')
+        }
         throw e
       }
     },
@@ -55,10 +60,12 @@ export function useSherpaModel(): UseSherpaModelReturn {
   )
 
   const cancelDownload = useCallback((modelName: string) => {
-    SherpaModelManager.cancelDownload(modelName)
-    setStatus('idle')
-    setProgress(0)
-    setError(null)
+    // Only reset state when a download was actually stopped
+    if (SherpaModelManager.cancelDownload(modelName)) {
+      setStatus('idle')
+      setProgress(0)
+      setError(null)
+    }
   }, [])
 
   const checkReady = useCallback(

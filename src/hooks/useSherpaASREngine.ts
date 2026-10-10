@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { useSherpaModel } from './useSherpaModel'
 import { useSherpaASR } from './useSherpaASR'
 import type { ModelStatus } from '../model/SherpaModelManager'
@@ -29,12 +29,14 @@ export interface UseSherpaASREngineReturn {
 export function useSherpaASREngine(): UseSherpaASREngineReturn {
   const modelHook = useSherpaModel()
   const asrHook = useSherpaASR()
-  const [modelDir, setModelDir] = useState<string | null>(null)
+  // A ref (not state) so callbacks captured before a re-render still see the dir
+  // (e.g. `await downloadModel(); await initialize()` in one handler)
+  const modelDirRef = useRef<string | null>(null)
 
   const downloadModel = useCallback(
     async (url: string, modelName: string): Promise<string> => {
       const dir = await modelHook.download(url, modelName, 'asr')
-      setModelDir(dir)
+      modelDirRef.current = dir
       return dir
     },
     [modelHook.download]
@@ -49,12 +51,13 @@ export function useSherpaASREngine(): UseSherpaASREngineReturn {
 
   const initialize = useCallback(
     async (config: Omit<ASRConfig, 'modelDir'>): Promise<void> => {
+      const modelDir = modelDirRef.current
       if (!modelDir) {
         throw new Error('Model not downloaded yet. Call downloadModel() first.')
       }
       await asrHook.initialize({ ...config, modelDir })
     },
-    [modelDir, asrHook.initialize]
+    [asrHook.initialize]
   )
 
   const transcribeFile = useCallback(
@@ -84,11 +87,12 @@ export function useSherpaASREngine(): UseSherpaASREngineReturn {
   }, [asrHook.release])
 
   const deleteModel = useCallback(async (): Promise<void> => {
+    const modelDir = modelDirRef.current
     if (!modelDir) return
     asrHook.release()
     await modelHook.deleteModel(modelDir)
-    setModelDir(null)
-  }, [modelDir, modelHook.deleteModel, asrHook.release])
+    modelDirRef.current = null
+  }, [modelHook.deleteModel, asrHook.release])
 
   return {
     model: {

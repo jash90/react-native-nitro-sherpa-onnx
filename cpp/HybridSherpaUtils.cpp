@@ -6,6 +6,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 #include <memory>
+#include <cstdio>
 
 namespace margelo::nitro::sherpaonnx {
 
@@ -119,20 +120,23 @@ std::shared_ptr<Promise<void>> HybridSherpaUtils::extractTarBz2(
         size_t size;
         la_int64_t offset;
 
+        bool writeFailed = false;
         while (archive_read_data_block(a.get(), &buff, &size, &offset) == ARCHIVE_OK) {
-          size_t written = fwrite(buff, 1, size, f);
-          if (written != size) {
-            fclose(f);
-            archive_read_data_skip(a.get());
-            goto next_entry;
+          if (fwrite(buff, 1, size, f) != size) {
+            writeFailed = true;
+            break;
           }
         }
 
         fclose(f);
+        if (writeFailed) {
+          // Short write (e.g. disk full): never leave a truncated model file behind
+          std::remove(fullPath.c_str());
+          throw std::runtime_error("Failed to write extracted file: " + fullPath);
+        }
       } else {
         archive_read_data_skip(a.get());
       }
-      next_entry:;
     }
     // UniqueArchive RAII handles archive_read_close + archive_read_free
   });

@@ -13,26 +13,42 @@ config.resolver.nodeModulesPaths = [
   path.resolve(monorepoRoot, 'node_modules'),
 ]
 
-// Force single React instance — prevent pnpm/monorepo duplicates
+// Force single React instance — prevent pnpm/monorepo duplicates.
+// Package dirs come from real resolution (works with hoisted installs too).
+const resolvePackageDir = (name) =>
+  path.dirname(
+    require.resolve(`${name}/package.json`, { paths: [projectRoot, monorepoRoot] })
+  )
+
 const singletonPackages = {
-  react: path.resolve(projectRoot, 'node_modules/react'),
-  'react-native': path.resolve(projectRoot, 'node_modules/react-native'),
+  react: resolvePackageDir('react'),
+  'react-native': resolvePackageDir('react-native'),
 }
 
 config.resolver.extraNodeModules = singletonPackages
 
+const isSingletonImport = (moduleName) =>
+  Object.keys(singletonPackages).some(
+    (name) => moduleName === name || moduleName.startsWith(`${name}/`)
+  )
+
 const defaultResolveRequest = config.resolver.resolveRequest
+const resolve = (context, moduleName, platform) =>
+  defaultResolveRequest
+    ? defaultResolveRequest(context, moduleName, platform)
+    : context.resolveRequest(context, moduleName, platform)
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  if (singletonPackages[moduleName]) {
-    return {
-      type: 'sourceFile',
-      filePath: require.resolve(moduleName, { paths: [projectRoot] }),
-    }
+  if (isSingletonImport(moduleName)) {
+    // Resolve bare and sub-path imports (e.g. `react/jsx-runtime`) as if they were
+    // imported from the example app, so the library never picks up its own copy.
+    return resolve(
+      { ...context, originModulePath: path.join(projectRoot, 'package.json') },
+      moduleName,
+      platform
+    )
   }
-  if (defaultResolveRequest) {
-    return defaultResolveRequest(context, moduleName, platform)
-  }
-  return context.resolveRequest(context, moduleName, platform)
+  return resolve(context, moduleName, platform)
 }
 
 module.exports = config

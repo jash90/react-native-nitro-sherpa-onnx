@@ -44,6 +44,16 @@ export class SherpaModelNotReadyError extends Error {
   }
 }
 
+export class SherpaDownloadCancelledError extends Error {
+  readonly modelName: string
+
+  constructor(modelName: string) {
+    super(`Download of model "${modelName}" was cancelled`)
+    this.name = 'SherpaDownloadCancelledError'
+    this.modelName = modelName
+  }
+}
+
 export type ModelStatus =
   | 'idle'
   | 'downloading'
@@ -70,6 +80,8 @@ const ASR_RENAME_PATTERNS: Array<{ pattern: RegExp; target: string }> = [
 
 // Active download jobs — maps modelName to jobId for cancellation
 const activeDownloads = new Map<string, number>()
+// Jobs stopped via cancelDownload(), so their rejection is reported as a cancellation
+const cancelledJobs = new Set<number>()
 
 // Lazy-loaded dependencies — user must have these installed
 let RNFS: typeof import('react-native-fs')
@@ -224,8 +236,17 @@ export const SherpaModelManager = {
     let result: Awaited<typeof promise>
     try {
       result = await promise
+    } catch (e) {
+      if (cancelledJobs.has(jobId)) {
+        await removeIfExists(archivePath)
+        throw new SherpaDownloadCancelledError(modelName)
+      }
+      throw e
     } finally {
-      activeDownloads.delete(modelName)
+      cancelledJobs.delete(jobId)
+      if (activeDownloads.get(modelName) === jobId) {
+        activeDownloads.delete(modelName)
+      }
     }
 
     if (result.statusCode !== 200) {
@@ -381,8 +402,9 @@ export const SherpaModelManager = {
     const fs = getRNFS()
     const jobId = activeDownloads.get(modelName)
     if (jobId != null) {
-      fs.stopDownload(jobId)
+      cancelledJobs.add(jobId)
       activeDownloads.delete(modelName)
+      fs.stopDownload(jobId)
       return true
     }
     return false
@@ -416,6 +438,17 @@ export const SherpaModelManager = {
   getModelPath(modelName: string): string {
     return `${getBaseDir()}/sherpa-models/${modelName}`
   },
+}
+
+async function removeIfExists(path: string): Promise<void> {
+  const fs = getRNFS()
+  try {
+    if (await fs.exists(path)) {
+      await fs.unlink(path)
+    }
+  } catch {
+    // Best-effort cleanup
+  }
 }
 
 /**

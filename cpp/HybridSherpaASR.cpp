@@ -152,7 +152,7 @@ std::shared_ptr<Promise<std::string>> HybridSherpaASR::transcribeFile(const std:
     if (!findWavDataChunk(file, dataOffset, dataSize)) {
       throw std::runtime_error(
           "Invalid WAV file: could not find 'data' chunk in " + audioPath +
-          ". Only PCM (format 1) and IEEE float (format 3) WAV files are supported.");
+          ". Expected a 16-bit PCM mono WAV file at 16 kHz.");
     }
 
     file.seekg(dataOffset);
